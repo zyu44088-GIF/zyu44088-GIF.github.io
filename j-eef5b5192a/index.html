@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>记账</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f5f2; color:#1c1c1a; }
+  .wrap { max-width:560px; margin:0 auto; padding:18px 16px 48px; }
+  .card { background:#fff; border:1px solid #e7e4dc; border-radius:18px; padding:20px; margin-bottom:14px; }
+  .monthbar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .arrow { width:42px; height:42px; border:1px solid #e0ddd4; background:#fff; border-radius:50%; font-size:20px; cursor:pointer; flex:0 0 auto; }
+  .monthlabel { text-align:center; font-size:15px; color:#6b675e; }
+  .total { text-align:center; font-size:42px; font-weight:750; letter-spacing:-.5px; margin:10px 0 4px; word-break:break-all; }
+  .total.neg { color:#c0392b; }
+  .compose { text-align:center; color:#777269; font-size:13px; line-height:1.6; }
+  .center { text-align:center; margin-top:10px; }
+  button { font:inherit; cursor:pointer; }
+  .primary { width:100%; border:0; background:#1c1c1a; color:#fff; border-radius:14px; padding:15px; font-size:17px; font-weight:650; }
+  .ghost { border:1px solid #d9d5ca; background:#fff; border-radius:999px; padding:7px 14px; font-size:14px; }
+  .linkbtn { border:0; background:none; color:#6b675e; text-decoration:underline; padding:6px; font-size:14px; }
+  h2 { font-size:18px; margin:0 0 16px; }
+  label { display:block; font-size:14px; color:#5e5a52; margin:15px 0 7px; font-weight:600; }
+  input { width:100%; border:1px solid #d9d5ca; border-radius:12px; padding:13px 12px; font-size:17px; background:#fff; color:#1c1c1a; }
+  input:focus { outline:2px solid #b9b09a; border-color:transparent; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+  .chip { border:1px solid #d9d5ca; background:#faf9f6; border-radius:999px; padding:8px 13px; font-size:15px; }
+  .chip.sel { background:#1c1c1a; color:#fff; border-color:#1c1c1a; }
+  .specbox { width:100%; text-align:left; border:1px solid #d9d5ca; background:#fff; border-radius:12px; padding:13px 12px; font-size:16px; display:flex; justify-content:space-between; }
+  .specbox span:last-child { color:#999; }
+  .feerow { display:flex; gap:8px; margin-bottom:8px; }
+  .feerow button { width:44px; border:1px solid #e0ddd4; background:#fff; border-radius:12px; font-size:18px; color:#888; flex:0 0 auto; }
+  .addfee { border:1px dashed #c9c3b4; background:#faf9f6; width:100%; border-radius:12px; padding:11px; font-size:15px; }
+  .hint { color:#777269; font-size:13px; margin-top:7px; line-height:1.5; }
+  .preview { background:#f4f1e8; border-radius:14px; padding:15px; margin:18px 0 14px; text-align:center; font-size:15px; line-height:1.6; }
+  .preview b { font-size:24px; }
+  .pos { color:#16794c; } .neg2 { color:#c0392b; }
+  .formbtns { display:grid; grid-template-columns:1fr 2fr; gap:10px; }
+  .cancel { border:1px solid #d9d5ca; background:#fff; border-radius:14px; font-size:16px; }
+  .listhead { display:flex; justify-content:space-between; align-items:center; margin:20px 2px 10px; }
+  .listhead h2 { margin:0; }
+  .record { background:#fff; border:1px solid #e7e4dc; border-radius:16px; padding:16px; margin-bottom:10px; }
+  .rectop { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+  .model { font-size:17px; font-weight:700; word-break:break-word; }
+  .date { color:#8a857a; font-size:13px; margin-top:3px; }
+  .profit { font-size:20px; font-weight:750; white-space:nowrap; }
+  .detail { color:#666158; font-size:14px; line-height:1.7; margin-top:10px; }
+  .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:10px; }
+  .empty { text-align:center; color:#8a857a; padding:30px 10px; }
+  .backup { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:22px; }
+  .backup button { border:1px solid #d9d5ca; background:#fff; border-radius:12px; padding:12px; font-size:15px; }
+  .note { text-align:center; color:#979184; font-size:12px; line-height:1.6; margin-top:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="card">
+    <div class="monthbar">
+      <button class="arrow" id="prevMonth" aria-label="上个月">‹</button>
+      <div class="monthlabel" id="monthLabel"></div>
+      <button class="arrow" id="nextMonth" aria-label="下个月">›</button>
+    </div>
+    <div class="total" id="monthTotal"></div>
+    <div class="compose" id="compose"></div>
+    <div class="center"><button class="ghost" id="backCurrent" hidden>回到本月</button></div>
+  </section>
+
+  <button class="primary" id="openForm">＋ 记一笔</button>
+
+  <section class="card" id="formCard" hidden style="margin-top:14px">
+    <h2 id="formTitle">记一笔</h2>
+
+    <label for="model">机型</label>
+    <input id="model" type="text" placeholder="比如 红米K50" autocomplete="off">
+    <div class="chips" id="recentModels"></div>
+
+    <label>规格（内存＋存储）</label>
+    <button type="button" class="specbox" id="specBox"><span id="specText">点击选择规格</span><span>▾</span></button>
+    <div class="chips" id="specOptions" hidden></div>
+
+    <div class="row2">
+      <div><label for="buy">进货价（元）</label><input id="buy" type="number" inputmode="decimal" step="0.01" placeholder="0"></div>
+      <div><label for="sell">售价（元）</label><input id="sell" type="number" inputmode="decimal" step="0.01" placeholder="0"></div>
+    </div>
+
+    <label>其他扣费（一项一项填）</label>
+    <div id="fees"></div>
+    <button type="button" class="addfee" id="addFee">＋ 再加一项扣费</button>
+    <div class="hint" id="feeHint"></div>
+
+    <div class="row2">
+      <div><label for="qty">数量</label><input id="qty" type="number" inputmode="numeric" step="1" min="1" value="1"></div>
+      <div><label for="date">日期</label><input id="date" type="date"></div>
+    </div>
+
+    <label for="note">备注（可不填）</label>
+    <input id="note" type="text" placeholder="可不填" autocomplete="off">
+
+    <div class="preview" id="preview"></div>
+    <div class="formbtns">
+      <button class="cancel" id="cancelForm">取消</button>
+      <button class="primary" id="saveRecord">保存</button>
+    </div>
+  </section>
+
+  <div class="listhead">
+    <h2 id="listTitle">这个月的账</h2>
+    <button class="ghost" id="toggleAll">查看全部</button>
+  </div>
+  <div id="list"></div>
+
+  <div class="backup">
+    <button id="exportBtn">导出备份</button>
+    <button id="importBtn">导入备份</button>
+  </div>
+  <input id="importFile" type="file" accept="application/json,.json" hidden>
+  <p class="note">账本只存在这个浏览器里，不会上传。换手机、换浏览器或清缓存前，先导出备份。</p>
+</div>
+
+<script>
+"use strict";
+// LOGIC START
+function roundCents(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+function feeTotal(r) { return roundCents((r.fees || []).reduce(function (s, x) { return s + (Number(x) || 0); }, 0)); }
+function profitOf(r) {
+  return roundCents(((Number(r.sell) || 0) - (Number(r.buy) || 0)) * (Number(r.qty) || 1) - feeTotal(r));
+}
+function monthKeyOf(date) { return String(date || "").slice(0, 7); }
+function monthRecords(records, key) { return records.filter(function (r) { return monthKeyOf(r.date) === key; }); }
+function monthTotal(records, key) {
+  return roundCents(monthRecords(records, key).reduce(function (s, r) { return s + profitOf(r); }, 0));
+}
+function splitModelSpec(text) {
+  var t = String(text || "").trim();
+  var m = t.match(/^(.*?)\s+(\d+\+\d+(?:TB|GB|G)?)$/i);
+  if (m && m[1].trim()) return { model: m[1].trim(), spec: m[2].toUpperCase().replace(/GB$/, "") };
+  return { model: t, spec: "" };
+}
+function stripSpec(text) { return splitModelSpec(text).model; }
+function money(n) {
+  var v = roundCents(n);
+  return (v < 0 ? "-¥" : "¥") + Math.abs(v).toFixed(2);
+}
+// LOGIC END
+
+var STORAGE_KEY = "phone-ledger-v1";
+var SPECS = ["4+64","6+128","8+128","8+256","12+256","12+512","16+256","16+512","16+1TB","24+1TB"];
+var SEED = [];
+
+var records;
+try {
+  var raw = localStorage.getItem(STORAGE_KEY);
+  if (raw === null) {
+    records = SEED.slice();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } else {
+    records = JSON.parse(raw);
+    if (!Array.isArray(records)) records = [];
+  }
+} catch (e) { records = []; }
+
+function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) { alert("保存失败：这个浏览器不让存数据。"); } }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function today() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+}
+var viewKey = today().slice(0,7);
+var showAll = false;
+var editingId = null;
+var selectedSpec = "";
+
+function shiftMonth(key, delta) {
+  var p = key.split("-"), d = new Date(Number(p[0]), Number(p[1])-1+delta, 1);
+  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0");
+}
+function monthName(key) { var p = key.split("-"); return p[0] + "年" + Number(p[1]) + "月"; }
+
+function render() {
+  var rows = monthRecords(records, viewKey);
+  var total = monthTotal(records, viewKey);
+  var sales = roundCents(rows.reduce(function(s,r){return s+(Number(r.sell)||0)*(Number(r.qty)||1);},0));
+  var cost  = roundCents(rows.reduce(function(s,r){return s+(Number(r.buy)||0)*(Number(r.qty)||1);},0));
+  var fees  = roundCents(rows.reduce(function(s,r){return s+feeTotal(r);},0));
+  $("monthLabel").textContent = monthName(viewKey) + "总共挣了";
+  $("monthTotal").textContent = money(total);
+  $("monthTotal").className = "total" + (total < 0 ? " neg" : "");
+  $("compose").textContent = rows.length + " 笔 · 销售额 " + money(sales) + " − 进货 " + money(cost) + " − 扣费 " + money(fees);
+  $("backCurrent").hidden = viewKey === today().slice(0,7);
+  $("listTitle").textContent = showAll ? "全部账目" : monthName(viewKey) + "的账";
+  $("toggleAll").textContent = showAll ? "只看这个月" : "查看全部";
+
+  var shown = (showAll ? records.slice() : rows.slice()).sort(function(a,b){
+    return String(b.date).localeCompare(String(a.date)) || (b.createdAt||0)-(a.createdAt||0);
+  });
+  if (!shown.length) { $("list").innerHTML = '<div class="card empty">还没有账，点上面「记一笔」。</div>'; return; }
+  $("list").innerHTML = shown.map(function (r) {
+    var p = profitOf(r), f = feeTotal(r);
+    var feeText = (r.fees && r.fees.length)
+      ? "其他扣费 " + r.fees.map(function(x){return money(x);}).join(" ＋ ") + (r.fees.length > 1 ? " ＝ " + money(f) : "")
+      : "没有扣费";
+    return '<article class="record"><div class="rectop"><div>' +
+      '<div class="model">' + esc(r.model) + (r.spec ? " " + esc(r.spec) : "") + '</div>' +
+      '<div class="date">' + esc(r.date) + (Number(r.qty) > 1 ? " · 数量 " + esc(r.qty) : "") + '</div></div>' +
+      '<div class="profit ' + (p < 0 ? "neg2" : "pos") + '">' + (p > 0 ? "+" : "") + money(p) + '</div></div>' +
+      '<div class="detail">进货 ' + money(r.buy) + ' · 售价 ' + money(r.sell) + '<br>' + esc(feeText) +
+      (r.note ? '<br>备注：' + esc(r.note) : "") + '</div>' +
+      '<div class="actions"><button class="ghost" data-edit="' + esc(r.id) + '">编辑</button>' +
+      '<button class="ghost" data-del="' + esc(r.id) + '">删除</button></div></article>';
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-edit]"), function(b){
+    b.onclick = function(){ startEdit(b.getAttribute("data-edit")); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-del]"), function(b){
+    b.onclick = function(){
+      var r = records.find(function(x){return x.id === b.getAttribute("data-del");});
+      if (r && confirm("删掉「" + r.model + (r.spec ? " " + r.spec : "") + "」这一笔？")) {
+        records = records.filter(function(x){return x.id !== r.id;}); save(); render();
+      }
+    };
+  });
+}
+
+function renderRecent() {
+  var seen = {}, names = [];
+  records.slice().sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);}).forEach(function(r){
+    var n = stripSpec(r.model);
+    if (n && !seen[n]) { seen[n] = 1; names.push(n); }
+  });
+  names = names.slice(0,8);
+  $("recentModels").innerHTML = names.map(function(n){
+    return '<button type="button" class="chip" data-model="' + esc(n) + '">' + esc(n) + '</button>';
+  }).join("");
+  Array.prototype.forEach.call($("recentModels").querySelectorAll("[data-model]"), function(b){
+    b.onclick = function(){ $("model").value = b.getAttribute("data-model"); updatePreview(); };
+  });
+}
+
+function renderSpecs() {
+  $("specText").textContent = selectedSpec || "点击选择规格";
+  $("specOptions").innerHTML = SPECS.map(function(s){
+    return '<button type="button" class="chip' + (s===selectedSpec?" sel":"") + '" data-spec="' + s + '">' + s + '</button>';
+  }).join("") + '<button type="button" class="chip" data-spec="">不填规格</button>';
+  Array.prototype.forEach.call($("specOptions").querySelectorAll("[data-spec]"), function(b){
+    b.onclick = function(){
+      selectedSpec = b.getAttribute("data-spec");
+      $("specOptions").hidden = true; renderSpecs(); updatePreview();
+    };
+  });
+}
+
+function addFeeRow(value) {
+  var div = document.createElement("div");
+  div.className = "feerow";
+  div.innerHTML = '<input type="number" inputmode="decimal" step="0.01" placeholder="比如 12" value="' +
+    (value == null || value === "" ? "" : esc(value)) + '"><button type="button" aria-label="删掉这一项">×</button>';
+  div.querySelector("input").addEventListener("input", updatePreview);
+  div.querySelector("button").onclick = function(){ div.remove(); updatePreview(); };
+  $("fees").appendChild(div);
+}
+function readFees() {
+  return Array.prototype.map.call($("fees").querySelectorAll("input"), function(i){ return i.value; })
+    .filter(function(v){ return v !== "" && !isNaN(Number(v)); }).map(Number);
+}
+function currentRecord() {
+  var split = splitModelSpec($("model").value);
+  return {
+    model: split.model,
+    spec: selectedSpec || split.spec,
+    buy: Number($("buy").value) || 0,
+    sell: Number($("sell").value) || 0,
+    qty: Math.max(1, Math.round(Number($("qty").value) || 1)),
+    fees: readFees(),
+    date: $("date").value || today(),
+    note: $("note").value.trim()
+  };
+}
+function updatePreview() {
+  var r = currentRecord(), f = feeTotal(r), p = profitOf(r);
+  $("feeHint").textContent = r.fees.length ? "共 " + r.fees.length + " 项，自动合计 " + money(f) : "没有扣费就空着。";
+  $("preview").innerHTML = (r.model ? "记为：" + esc(r.model) + (r.spec ? " " + esc(r.spec) : "") + "<br>" : "") +
+    '这一单' + (p < 0 ? "亏 " : "赚 ") + '<b class="' + (p < 0 ? "neg2" : "pos") + '">' + money(Math.abs(p)) + '</b>' +
+    '<br><span class="hint">(' + money(r.sell) + ' − ' + money(r.buy) + ')' +
+    (r.qty > 1 ? " × " + r.qty : "") + ' − 扣费 ' + money(f) + '</span>';
+}
+
+function openForm() {
+  $("formCard").hidden = false; $("openForm").hidden = true;
+  renderRecent(); renderSpecs(); updatePreview();
+  $("formCard").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+function closeForm() { $("formCard").hidden = true; $("openForm").hidden = false; editingId = null; }
+function resetForm() {
+  editingId = null; selectedSpec = "";
+  $("formTitle").textContent = "记一笔";
+  $("model").value = ""; $("buy").value = ""; $("sell").value = "";
+  $("qty").value = "1"; $("date").value = today(); $("note").value = "";
+  $("fees").innerHTML = ""; addFeeRow("");
+  $("specOptions").hidden = true;
+}
+function startEdit(id) {
+  var r = records.find(function(x){return x.id === id;});
+  if (!r) return;
+  var split = splitModelSpec(r.model);
+  editingId = id;
+  selectedSpec = r.spec || split.spec || "";
+  $("formTitle").textContent = "编辑这一笔";
+  $("model").value = split.model;
+  $("buy").value = r.buy; $("sell").value = r.sell;
+  $("qty").value = r.qty || 1; $("date").value = r.date; $("note").value = r.note || "";
+  $("fees").innerHTML = "";
+  if (r.fees && r.fees.length) r.fees.forEach(addFeeRow); else addFeeRow("");
+  $("specOptions").hidden = true;
+  openForm();
+}
+
+$("prevMonth").onclick = function(){ viewKey = shiftMonth(viewKey,-1); render(); };
+$("nextMonth").onclick = function(){ viewKey = shiftMonth(viewKey, 1); render(); };
+$("backCurrent").onclick = function(){ viewKey = today().slice(0,7); render(); };
+$("toggleAll").onclick = function(){ showAll = !showAll; render(); };
+$("openForm").onclick = function(){ resetForm(); openForm(); };
+$("cancelForm").onclick = closeForm;
+$("addFee").onclick = function(){ addFeeRow(""); updatePreview(); };
+$("specBox").onclick = function(){ $("specOptions").hidden = !$("specOptions").hidden; };
+["model","buy","sell","qty","date","note"].forEach(function(id){ $(id).addEventListener("input", updatePreview); });
+
+$("saveRecord").onclick = function(){
+  var r = currentRecord();
+  if (!r.model) { alert("先填机型。"); $("model").focus(); return; }
+  if ($("buy").value === "" || $("sell").value === "") { alert("进货价和售价都要填。"); return; }
+  if (editingId) {
+    var old = records.find(function(x){return x.id === editingId;});
+    r.id = editingId; r.createdAt = old ? old.createdAt : Date.now();
+    records = records.map(function(x){ return x.id === editingId ? r : x; });
+  } else {
+    r.id = "r" + Date.now() + Math.random().toString(36).slice(2,7);
+    r.createdAt = Date.now();
+    records.push(r);
+  }
+  viewKey = monthKeyOf(r.date); showAll = false;
+  save(); closeForm(); render();
+};
+
+$("exportBtn").onclick = function(){
+  var blob = new Blob([JSON.stringify(records, null, 2)], { type:"application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "记账备份-" + today() + ".json";
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+};
+$("importBtn").onclick = function(){ $("importFile").click(); };
+$("importFile").addEventListener("change", function(){
+  var file = this.files && this.files[0];
+  this.value = "";
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    var data;
+    try { data = JSON.parse(reader.result); } catch (e) { alert("这个文件读不了，不是记账备份。"); return; }
+    if (!Array.isArray(data)) { alert("这个文件不是记账备份。"); return; }
+    if (!confirm("导入会替换现在的 " + records.length + " 笔账，换成备份里的 " + data.length + " 笔。确定？")) return;
+    records = data; save(); showAll = false; render(); alert("导入好了。");
+  };
+  reader.readAsText(file);
+});
+
+render();
+</script>
+</body>
+</html>
